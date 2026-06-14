@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Offerly：AI 求职匹配与简历优化助手">
+  <title>Offerly：AI 求职匹配与简历优化助手</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs" type="module"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.10.0/mammoth.browser.min.js"></script>
+  <style>
+    :root {
+      --blue: #2563eb; --blue-dark: #1d4ed8; --ink: #172033; --muted: #64748b;
+      --line: #dbe4f0; --soft: #f5f8fc; --green: #059669; --danger: #dc2626;
+      --shadow: 0 16px 50px rgba(30, 64, 175, .1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; color: var(--ink);
+      background: radial-gradient(circle at 12% 0%, #dbeafe 0, transparent 30%),
+        radial-gradient(circle at 88% 8%, #d1fae5 0, transparent 25%), var(--soft);
+      font: 15px/1.65 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .shell { width: min(960px, calc(100% - 28px)); margin: 22px auto 50px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      margin-bottom: 18px; padding: 13px 18px; border: 1px solid var(--line);
+      border-radius: 16px; background: rgba(255,255,255,.86); box-shadow: var(--shadow);
+    }
+    .brand { font-size: 20px; font-weight: 850; color: #172554; }
+    .version { color: var(--blue); font-size: 13px; font-weight: 750; text-decoration: none; }
+    .nav-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .nav-button {
+      display: none; min-height: 36px !important; padding: 6px 11px !important;
+      border: 1px solid #cbd5e1 !important; background: #fff; color: #475569;
+    }
+    .nav-button.show { display: inline-block; }
+    .pool-count { display:inline-grid; min-width:20px; height:20px; margin-left:4px; padding:0 5px; place-items:center; border-radius:999px; background:var(--blue); color:#fff; font-size:11px; }
+    .ghost { border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+    .page { display: none; }
+    .page.active { display: block; animation: enter .25s ease; }
+    @keyframes enter { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+    .hero, .card {
+      border: 1px solid var(--line); border-radius: 20px; background: rgba(255,255,255,.94);
+      box-shadow: var(--shadow);
+    }
+    .hero { padding: 34px; text-align: center; }
+    .card { margin-top: 18px; padding: 26px; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 8px; color: #172554; font-size: clamp(27px, 5vw, 42px); line-height: 1.2; }
+    h2 { margin-bottom: 8px; color: #1e3a8a; font-size: 23px; }
+    h3 { margin-bottom: 8px; color: #334155; font-size: 16px; }
+    .subtitle { margin-bottom: 0; color: #475569; font-size: 17px; }
+    .muted { color: var(--muted); }
+    .step { display: inline-block; margin-bottom: 10px; color: var(--blue); font-size: 13px; font-weight: 850; }
+    label { display: block; margin: 18px 0 7px; color: #334155; font-weight: 750; }
+    textarea, input[type="text"], input[type="password"], input[type="url"] {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 11px; background: #fbfdff;
+      padding: 11px 13px; color: var(--ink); outline: none;
+    }
+    textarea { min-height: 180px; resize: vertical; }
+    textarea.tall { min-height: 270px; }
+    textarea:focus, input:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px #dbeafe; }
+    .upload {
+      display: grid; place-items: center; min-height: 150px; padding: 22px;
+      border: 2px dashed #93c5fd; border-radius: 15px; background: #f8fbff; text-align: center;
+    }
+    .upload input { max-width: 420px; }
+    .upload input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .file-button {
+      display: inline-block; margin: 8px 0 0; padding: 9px 16px; border-radius: 10px;
+      background: var(--blue); color: white; cursor: pointer; font-weight: 780;
+    }
+    .file-status { min-height: 24px; margin: 10px 0 0; color: var(--green); font-weight: 700; }
+    .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 18px; }
+    .choice {
+      padding: 22px; border: 1px solid #bfdbfe; border-radius: 15px; background: #f8fbff;
+      text-align: left; transition: transform .15s, border-color .15s, box-shadow .15s;
+    }
+    .choice:hover { transform: translateY(-2px); border-color: #60a5fa; box-shadow: 0 10px 25px #dbeafe; }
+    .choice strong { display: block; margin-bottom: 5px; color: #1d4ed8; font-size: 18px; }
+    .choice span { color: #64748b; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+    .actions button, .topbar button {
+      min-height: 42px; padding: 9px 16px; border: 0; border-radius: 10px; font-weight: 780;
+    }
+    .primary { border: 0; background: var(--blue); color: white; }
+    .primary:hover { background: var(--blue-dark); }
+    .secondary { border: 0; background: #e2e8f0; color: #1e293b; }
+    .demo { border: 0; background: #ecfdf5; color: #047857; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .profile-summary {
+      margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: #eff6ff; color: #1e3a8a;
+    }
+    .decision-note {
+      margin-top: 14px; padding: 11px 14px; border-radius: 11px; background: #f0fdf4;
+      color: #047857; font-size: 13px; font-weight: 700;
+    }
+    .switch-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-top: 14px; padding: 12px 14px; border: 1px solid #dbe4f0; border-radius: 12px; background: #fff;
+    }
+    .switch-card p { margin: 0; color: #64748b; }
+    .report { min-height: 280px; margin-top: 18px; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: white; }
+    .report.empty { display: grid; place-items: center; color: var(--muted); text-align: center; }
+    .report.error { color: var(--danger); }
+    .report h1 { font-size: 27px; }
+    .report h2 { margin: 25px 0 9px; font-size: 19px; }
+    .report ul { padding-left: 22px; }
+    .swipe-guide { margin:15px 0; color:#64748b; text-align:center; font-size:13px; font-weight:700; }
+    .job-stage { position:relative; min-height:420px; margin-top:18px; }
+    .job-card { position:absolute; inset:0; padding:27px; border:1px solid #bfdbfe; border-radius:20px; background:linear-gradient(145deg,#fff,#f8fbff); box-shadow:0 20px 55px #1e40af1f; touch-action:none; user-select:none; transition:transform .25s,opacity .25s; }
+    .job-card.dragging { transition:none; }
+    .job-card h2 { margin-bottom:3px; font-size:27px; }
+    .job-company { margin-bottom:18px; color:#475569; font-size:16px; font-weight:750; }
+    .job-meta { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:18px; }
+    .tag { padding:5px 9px; border-radius:999px; background:#eff6ff; color:#1d4ed8; font-size:12px; font-weight:750; }
+    .score { color:#047857; font-size:42px; font-weight:900; line-height:1; }
+    .score small { color:#64748b; font-size:13px; font-weight:700; }
+    .job-reason { margin-top:18px; padding:14px; border-radius:12px; background:#f8fafc; color:#475569; }
+    .swipe-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+    .swipe-actions button { min-height:48px; border:0; border-radius:12px; font-weight:850; }
+    .intent-button { background:#ecfdf5; color:#047857; }
+    .pass-button { background:#fef2f2; color:#b91c1c; }
+    .deck-empty { display:grid; min-height:350px; place-items:center; color:#64748b; text-align:center; }
+    .pool-grid { display:grid; gap:14px; margin-top:18px; }
+    .pool-card { padding:19px; border:1px solid var(--line); border-radius:15px; background:#fff; box-shadow:0 8px 24px #1e40af12; }
+    .pool-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    .pool-card h3 { margin-bottom:2px; font-size:19px; color:#1e3a8a; }
+    dialog { width: min(580px, calc(100% - 28px)); padding: 0; border: 0; border-radius: 17px; box-shadow: 0 24px 80px #17203355; }
+    dialog::backdrop { background: #17203388; }
+    .dialog-body { padding: 24px; }
+    .warning { padding: 11px 13px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 13px; }
+    .footer { margin-top: 20px; padding: 15px; color: #64748b; text-align: center; font-size: 13px; }
+    @media (max-width: 680px) {
+      .choice-grid { grid-template-columns: 1fr; }
+      .hero, .card { padding: 20px; border-radius: 15px; }
+      .topbar { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div><span class="brand">Offerly</span> <a class="version" href="CHANGELOG.md">V6</a></div>
+      <div class="nav-actions">
+        <button class="nav-button" id="navProfile">选任务</button>
+        <button class="nav-button" id="navRecommend">找工作</button>
+        <button class="nav-button" id="navMatch">匹配 JD</button>
+        <button class="ghost" id="navPool">意向岗位 <span class="pool-count" id="poolCount">0</span></button>
+        <button class="ghost" id="openConfig">API 设置</button>
+      </div>
+    </header>
+
+    <section class="page active" id="profilePage">
+      <div class="hero">
+        <span class="step">第一步：建立个人求职画像</span>
+        <h1>Offerly：AI 求职匹配与简历优化助手</h1>
+        <p class="subtitle">输入个人信息或上传简历，然后选择你希望完成的求职任务。</p>
+      </div>
+
+      <div class="card">
+        <h2>导入简历</h2>
+        <p class="muted">支持 PDF、Word（.docx）和 TXT 文件。识别结果会自动填入下方文本框，你可以继续修改。</p>
+        <div class="upload">
+          <div>
+            <strong>上传简历</strong>
+            <p class="muted">文件仅在当前浏览器中解析，不会自动上传到其他服务器。</p>
+            <input id="resumeFile" type="file" accept=".pdf,.docx,.txt,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+            <label class="file-button" for="resumeFile">选择文件</label>
+            <p class="file-status" id="fileStatus"></p>
+          </div>
+        </div>
+
+        <label for="profile">个人信息 / 简历文本</label>
+        <textarea class="tall" id="profile" placeholder="可以直接填写教育背景、专业技能、项目经历、实习经历、获奖情况等，也可以上传简历后在这里修改识别结果。"></textarea>
+
+        <h2 style="margin-top:26px;">选择下一步</h2>
+        <p class="decision-note">选择后仍可随时返回或切换任务，已经填写的个人信息、求职偏好、JD 和报告都会保留。</p>
+        <div class="choice-grid">
+          <button class="choice" id="goRecommend">
+            <strong>推荐岗位</strong>
+            <span>填写求职偏好，让 Offerly 推荐适合的岗位方向、岗位名称和搜索关键词。</span>
+          </button>
+          <button class="choice" id="goMatch">
+            <strong>匹配 JD</strong>
+            <span>粘贴目标岗位 JD，分析匹配度、主要差距并生成简历优化建议。</span>
+          </button>
+        </div>
+        <div class="actions">
+          <button class="secondary" id="loadExample">示例简历</button>
+          <button class="secondary" id="clearProfile">清空</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="recommendPage">
+      <div class="hero">
+        <span class="step">第二步：根据个人信息找工作</span>
+        <h1>发现更适合你的岗位方向</h1>
+        <p class="subtitle">结合个人画像和求职偏好，生成岗位方向、推荐理由与搜索关键词。</p>
+      </div>
+      <div class="profile-summary" id="recommendSummary"></div>
+      <div class="switch-card">
+        <p>改变主意了？可以返回重新选择，或直接切换到 JD 匹配。</p>
+        <div class="actions" style="margin:0;">
+          <button class="secondary back">选任务</button>
+          <button class="ghost switch-match">去匹配 JD</button>
+        </div>
+      </div>
+      <div class="card">
+        <label for="preference">求职偏好</label>
+        <textarea id="preference" placeholder="请填写目标城市、目标行业、岗位方向、职业兴趣、期望实习时间等。"></textarea>
+        <div class="actions">
+          <button class="secondary back">改简历</button>
+          <button class="primary" id="recommendAnalyze">推荐岗位</button>
+          <button class="demo" id="recommendDemo">示例岗位</button>
+        </div>
+        <p class="swipe-guide">左滑加入意向池 · 右滑不感兴趣</p>
+        <div class="job-stage" id="jobStage"><div class="deck-empty">点击“推荐岗位”或“示例岗位”开始浏览。</div></div>
+        <div class="swipe-actions" id="swipeActions" hidden>
+          <button class="intent-button" id="intentJob">加入意向</button>
+          <button class="pass-button" id="passJob">不感兴趣</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="poolPage">
+      <div class="hero"><span class="step">意向岗位</span><h1>你的意向岗位池</h1><p class="subtitle">集中查看左滑收藏的岗位，并继续完成匹配分析。</p></div>
+      <div class="card">
+        <div class="actions" style="margin-top:0;"><button class="secondary" id="poolBack">继续浏览</button><button class="secondary" id="clearPool">清空意向</button></div>
+        <div class="pool-grid" id="poolGrid"></div>
+      </div>
+    </section>
+
+    <section class="page" id="matchPage">
+      <div class="hero">
+        <span class="step">第二步：匹配已有的 JD</span>
+        <h1>分析你与目标岗位的匹配度</h1>
+        <p class="subtitle">粘贴目标岗位 JD，获得评分、差距、优化建议和投递策略。</p>
+      </div>
+      <div class="profile-summary" id="matchSummary"></div>
+      <div class="switch-card">
+        <p>改变主意了？可以返回重新选择，或直接切换到岗位推荐。</p>
+        <div class="actions" style="margin:0;">
+          <button class="secondary back">选任务</button>
+          <button class="ghost switch-recommend">去找工作</button>
+        </div>
+      </div>
+      <div class="card">
+        <label for="jd">目标岗位 JD</label>
+        <textarea class="tall" id="jd" placeholder="请粘贴岗位职责、岗位要求、加分项等完整 JD 内容。"></textarea>
+        <div class="actions">
+          <button class="secondary back">改简历</button>
+          <button class="primary" id="matchAnalyze">分析匹配</button>
+          <button class="demo" id="matchDemo">查看示例</button>
+        </div>
+        <div class="report empty" id="matchReport">岗位匹配报告将在这里展示。</div>
+      </div>
+    </section>
+
+    <p class="footer">本工具仅用于求职辅助和简历优化参考，不替代真实招聘决策，也不保证获得面试或录用机会。</p>
+  </main>
+
+  <dialog id="configDialog">
+    <form method="dialog" class="dialog-body">
+      <h2>配置模型 API</h2>
+      <p class="warning">API Key 仅保存在当前页面内存中。纯前端页面无法安全隐藏共享密钥，请勿将密钥写入 HTML 或公开仓库。</p>
+      <label for="apiKey">API_KEY</label><input id="apiKey" type="password" autocomplete="off">
+      <label for="baseUrl">BASE_URL</label><input id="baseUrl" type="url" value="https://api.deepseek.com">
+      <label for="modelName">MODEL_NAME</label><input id="modelName" type="text" value="deepseek-chat">
+      <div class="actions"><button class="secondary" value="cancel">取消</button><button class="primary" id="saveConfig" value="default">保存</button></div>
+    </form>
+  </dialog>
+
+  <script type="module">
+    import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+
+    const $ = selector => document.querySelector(selector);
+    const pages = [...document.querySelectorAll(".page")];
+    const state = {
+      apiKey: "", baseUrl: "https://api.deepseek.com", modelName: "deepseek-chat",
+      jobs: [], jobIndex: 0, intentJobs: [], passedJobs: [], lastTaskPage: "recommendPage"
+    };
+    const EXAMPLE_PROFILE = `张同学｜信息管理与信息系统本科｜2026 年毕业
+
+技能：Python、SQL、Excel、Pandas、Tableau、Git，英语 CET-6。
+
+项目经历：校园就业数据分析项目
+- 使用 Python 和 Pandas 清洗约 2 万条匿名就业数据。
+- 使用 Tableau 制作专业、城市、行业维度可视化看板。
+- 向学院老师汇报分析结论并提出课程优化建议。
+
+校园经历：担任学生会外联部干事，参与策划 3 场校园活动。`;
+    const EXAMPLE_JD = `数据分析实习生
+岗位职责：协助完成数据提取、清洗和分析；搭建业务数据看板；输出专题分析报告；与产品、运营团队协作。
+岗位要求：本科及以上学历，相关专业优先；熟练使用 SQL 和 Excel，掌握 Python；具备数据敏感度和沟通能力；每周实习 4 天以上。
+加分项：有 Tableau、Power BI 等 BI 工具经验；有数据分析项目经验。`;
+    const DEMO_JOBS = [
+      { id:"job-1", title:"数据分析实习生", company:"腾讯云", city:"深圳", industry:"企业服务", score:92, tags:["Python","SQL","Tableau"], reason:"数据清洗、看板制作和分析汇报经历与岗位职责高度匹配。", jd:"负责业务数据提取、清洗、分析与看板搭建；要求掌握 SQL、Python 和 BI 工具。" },
+      { id:"job-2", title:"商业分析实习生", company:"某互联网平台", city:"广州", industry:"互联网", score:86, tags:["商业分析","Excel","沟通"], reason:"具备数据分析与汇报能力，适合进一步积累业务指标分析经验。", jd:"支持业务专题分析、指标体系建设和策略复盘；要求逻辑分析与沟通能力。" },
+      { id:"job-3", title:"运营分析实习生", company:"某内容科技公司", city:"深圳", industry:"内容科技", score:81, tags:["运营分析","数据看板","协作"], reason:"数据看板和校园活动协作经历可迁移至运营分析场景。", jd:"跟踪运营指标、分析活动效果并输出优化建议；要求数据敏感度和跨团队协作能力。" },
+      { id:"job-4", title:"数据产品实习生", company:"某金融科技公司", city:"深圳", industry:"金融科技", score:76, tags:["数据产品","需求分析","SQL"], reason:"具备数据基础，但需要补充产品需求分析和数据产品设计经验。", jd:"协助数据产品需求分析、指标定义和项目推进；要求 SQL 基础与产品思维。" }
+    ];
+    const RECOMMEND_DEMO = `# Offerly 岗位推荐报告
+
+## 一、学生画像摘要
+- 信息管理与信息系统本科，具备数据分析相关专业基础。
+- 熟悉 Python、SQL、Excel、Pandas 和 Tableau。
+- 有数据清洗、可视化看板和分析汇报项目经验。
+
+## 二、优先推荐岗位
+1. **数据分析实习生**：技能和项目经历匹配度高，可重点投递互联网、企业服务和咨询行业。
+2. **商业分析实习生**：具备数据处理与汇报能力，需要补充业务指标分析案例。
+3. **运营分析实习生**：适合从用户、活动或增长数据分析切入。
+
+## 三、推荐搜索关键词
+- 数据分析实习生 Python SQL Tableau
+- 商业分析实习生 数据看板
+- 运营分析实习生 数据分析
+
+## 四、行动建议
+- 优先补充 SQL 实际应用案例和项目量化结果。
+- 在招聘平台按“深圳 / 广州 + 数据分析实习生”组合搜索。
+- 针对不同岗位调整简历首屏技能和项目关键词。`;
+    const MATCH_DEMO = `# Offerly 匹配分析报告
+
+## 一、岗位匹配度评分
+**82 / 100**
+
+- 教育背景与专业匹配度：14 / 15
+- 技能匹配度：21 / 25
+- 经历匹配度：20 / 25
+- 求职偏好匹配度：14 / 15
+- JD 关键词覆盖度：8 / 10
+- 风险项扣分：-5
+
+## 二、推荐等级
+**优先投递**。专业、工具技能和项目经历与岗位要求匹配度较高。
+
+## 三、匹配优势
+- 信息管理专业符合相关专业优先要求。
+- Python、Pandas 和 Tableau 项目经验直接匹配岗位要求。
+- 有数据清洗、看板制作和分析汇报经历。
+
+## 四、主要差距
+- 未体现 SQL 的实际使用场景。
+- 项目描述缺少业务影响和量化结果。
+- 未说明可实习时间。
+
+## 五、简历优化建议
+- 补充真实 SQL 查询、聚合或多表关联实践。
+- 将项目过程改写为包含任务、工具和结果的成果表达。
+- 明确每周可实习天数和连续实习周期。
+
+## 六、优化后的简历表述示例
+- 使用 Python 与 Pandas 清洗约 2 万条就业数据，完成字段标准化和多维分析，为学院课程优化建议提供数据支持。
+- 基于 Tableau 搭建就业数据看板，向学院老师汇报核心发现并推动后续分析讨论。
+
+## 七、投递策略建议
+建议优先投递，投递前补充 SQL 实践和实习时间信息。`;
+
+    const COMMON_SYSTEM = `你是 Offerly，一个面向学生求职场景的 AI 求职匹配与简历优化智能体。保持分析客观，不夸大或虚构用户能力。输出中文 Markdown。明确说明工具仅用于求职辅助，不替代真实招聘决策。`;
+
+    function showPage(id) {
+      pages.forEach(page => page.classList.toggle("active", page.id === id));
+      $("#navProfile").classList.toggle("show", id !== "profilePage");
+      $("#navRecommend").classList.toggle("show", id === "matchPage");
+      $("#navMatch").classList.toggle("show", id === "recommendPage");
+      if (id === "recommendPage" || id === "matchPage") state.lastTaskPage = id;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function requireProfile() {
+      if ($("#profile").value.trim()) return true;
+      alert("请先填写个人信息或上传简历文件。");
+      return false;
+    }
+    function updateSummary() {
+      const text = $("#profile").value.trim();
+      const summary = text.length > 110 ? `${text.slice(0, 110)}……` : text;
+      $("#recommendSummary").textContent = `已导入个人画像：${summary}`;
+      $("#matchSummary").textContent = `已导入个人画像：${summary}`;
+    }
+    function escapeHtml(value) {
+      return value.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" })[c]);
+    }
+    function markdown(value) {
+      return `<p>${escapeHtml(value).replace(/^## (.+)$/gm,"<h2>$1</h2>").replace(/^# (.+)$/gm,"<h1>$1</h1>").replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/^- (.+)$/gm,"<li>$1</li>").replace(/(<li>.*?<\/li>\n?)+/gs,"<ul>$&</ul>").replace(/\n{2,}/g,"</p><p>").replace(/\n/g,"<br>")}</p>`;
+    }
+    function showReport(selector, content, error = false) {
+      const element = $(selector);
+      element.className = `report${error ? " error" : ""}`;
+      element.innerHTML = markdown(content);
+    }
+    function currentJob() { return state.jobs[state.jobIndex]; }
+    function renderDeck() {
+      const job = currentJob();
+      $("#swipeActions").hidden = !job;
+      if (!job) {
+        $("#jobStage").innerHTML = `<div class="deck-empty"><div><h2>本轮已浏览完</h2><p>意向 ${state.intentJobs.length} 个 · 不感兴趣 ${state.passedJobs.length} 个</p><button class="primary" id="restartDeck">重新浏览</button></div></div>`;
+        $("#restartDeck").addEventListener("click", () => { state.jobIndex = 0; state.passedJobs = []; renderDeck(); });
+        return;
+      }
+      $("#jobStage").innerHTML = `<article class="job-card" id="activeJobCard">
+        <div class="score">${job.score}<small> 匹配度</small></div><h2>${escapeHtml(job.title)}</h2><p class="job-company">${escapeHtml(job.company)}</p>
+        <div class="job-meta"><span class="tag">${escapeHtml(job.city)}</span><span class="tag">${escapeHtml(job.industry)}</span>${job.tags.map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}</div>
+        <div class="job-reason"><strong>推荐理由</strong><br>${escapeHtml(job.reason)}</div></article>`;
+      bindSwipe($("#activeJobCard"));
+    }
+    function decideJob(decision) {
+      const job = currentJob();
+      if (!job) return;
+      const target = decision === "intent" ? state.intentJobs : state.passedJobs;
+      if (!target.some(item => item.id === job.id)) target.push(job);
+      state.jobIndex += 1; updatePool(); renderDeck();
+    }
+    function animateDecision(decision) {
+      const card = $("#activeJobCard");
+      if (!card) return;
+      const left = decision === "intent";
+      card.style.transform = `translateX(${left ? -130 : 130}%) rotate(${left ? -14 : 14}deg)`;
+      card.style.opacity = "0";
+      setTimeout(() => decideJob(decision), 230);
+    }
+    function bindSwipe(card) {
+      let startX = 0, offset = 0, dragging = false;
+      card.addEventListener("pointerdown", event => { startX = event.clientX; dragging = true; card.classList.add("dragging"); card.setPointerCapture(event.pointerId); });
+      card.addEventListener("pointermove", event => { if (!dragging) return; offset = event.clientX - startX; card.style.transform = `translateX(${offset}px) rotate(${offset / 25}deg)`; });
+      card.addEventListener("pointerup", () => {
+        dragging = false; card.classList.remove("dragging");
+        if (offset < -85) return animateDecision("intent");
+        if (offset > 85) return animateDecision("pass");
+        offset = 0; card.style.transform = "";
+      });
+    }
+    function updatePool() {
+      $("#poolCount").textContent = state.intentJobs.length;
+      if (!state.intentJobs.length) {
+        $("#poolGrid").innerHTML = `<div class="deck-empty"><div><h2>意向池为空</h2><p>在岗位推荐页左滑，或点击“加入意向”。</p></div></div>`;
+        return;
+      }
+      $("#poolGrid").innerHTML = state.intentJobs.map(job => `<article class="pool-card"><div class="pool-card-head"><div><h3>${escapeHtml(job.title)}</h3><p>${escapeHtml(job.company)} · ${escapeHtml(job.city)}</p></div><span class="tag">${job.score}% 匹配</span></div><p>${escapeHtml(job.reason)}</p><div class="actions"><button class="primary pool-match" data-id="${job.id}">匹配分析</button><button class="secondary pool-remove" data-id="${job.id}">移除</button></div></article>`).join("");
+      document.querySelectorAll(".pool-remove").forEach(button => button.addEventListener("click", () => { state.intentJobs = state.intentJobs.filter(job => job.id !== button.dataset.id); updatePool(); }));
+      document.querySelectorAll(".pool-match").forEach(button => button.addEventListener("click", () => {
+        const job = state.intentJobs.find(item => item.id === button.dataset.id);
+        $("#jd").value = `${job.title}｜${job.company}\n${job.jd}`; updateSummary(); showPage("matchPage");
+      }));
+    }
+    function loadJobDeck(jobs = DEMO_JOBS) { state.jobs = jobs; state.jobIndex = 0; state.passedJobs = []; renderDeck(); }
+    async function recommendJobs(button) {
+      if (!state.apiKey) return loadJobDeck();
+      button.disabled = true; const oldText = button.textContent; button.textContent = "推荐中…";
+      try {
+        const response = await fetch(`${state.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
+          method:"POST", headers:{ "Content-Type":"application/json", "Authorization":`Bearer ${state.apiKey}` },
+          body:JSON.stringify({ model:state.modelName, temperature:.3, response_format:{type:"json_object"}, messages:[
+            {role:"system",content:`${COMMON_SYSTEM} 仅输出 JSON：{"jobs":[{"id":"job-1","title":"","company":"","city":"","industry":"","score":0,"tags":[],"reason":"","jd":""}]}。推荐 5 个适合的模拟岗位。`},
+            {role:"user",content:`学生画像：\n${$("#profile").value}\n\n求职偏好：\n${$("#preference").value || "未填写"}`}
+          ]})
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const parsed = JSON.parse((await response.json())?.choices?.[0]?.message?.content || "{}");
+        if (!Array.isArray(parsed.jobs) || !parsed.jobs.length) throw new Error("模型未返回岗位列表");
+        loadJobDeck(parsed.jobs);
+      } catch (error) {
+        $("#jobStage").innerHTML = `<div class="deck-empty"><div><h2>推荐失败</h2><p>${escapeHtml(error.message)}。可点击“示例岗位”体验。</p></div></div>`;
+      } finally { button.disabled = false; button.textContent = oldText; }
+    }
+    async function parseFile(file) {
+      const name = file.name.toLowerCase();
+      if (name.endsWith(".txt")) return file.text();
+      if (name.endsWith(".docx")) {
+        if (!window.mammoth) throw new Error("Word 识别组件加载失败，请检查网络连接");
+        return (await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
+      }
+      if (name.endsWith(".pdf")) {
+        const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+        const pagesText = [];
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const content = await (await pdf.getPage(i)).getTextContent();
+          pagesText.push(content.items.map(item => item.str).join(" "));
+        }
+        return pagesText.join("\n");
+      }
+      throw new Error("仅支持 PDF、DOCX 和 TXT 文件");
+    }
+    async function callModel(system, user, reportSelector, button) {
+      if (!state.apiKey) {
+        showReport(reportSelector, "## 尚未配置模型 API\n\n请点击页面右上角“配置模型 API”，或使用无需 API 的演示功能。", true);
+        return;
+      }
+      button.disabled = true;
+      const oldText = button.textContent;
+      button.textContent = "分析中…";
+      try {
+        const response = await fetch(`${state.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.apiKey}` },
+          body: JSON.stringify({ model: state.modelName, temperature: .3, messages: [{ role:"system", content:system }, { role:"user", content:user }] })
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const result = await response.json();
+        showReport(reportSelector, result?.choices?.[0]?.message?.content || "模型未返回有效内容");
+      } catch (error) {
+        showReport(reportSelector, `## API 调用失败\n\n${error.message}。请检查接口配置、网络和浏览器跨域限制。`, true);
+      } finally {
+        button.disabled = false;
+        button.textContent = oldText;
+      }
+    }
+
+    $("#resumeFile").addEventListener("change", async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      $("#fileStatus").textContent = `正在识别：${file.name}`;
+      try {
+        const text = (await parseFile(file)).trim();
+        if (!text) throw new Error("未识别到文本，扫描版 PDF 可能需要 OCR");
+        $("#profile").value = text;
+        $("#fileStatus").textContent = `识别完成：${file.name}（${text.length} 个字符）`;
+      } catch (error) {
+        $("#fileStatus").textContent = `识别失败：${error.message}`;
+      }
+    });
+    $("#goRecommend").addEventListener("click", () => { if (requireProfile()) { updateSummary(); showPage("recommendPage"); } });
+    $("#goMatch").addEventListener("click", () => { if (requireProfile()) { updateSummary(); showPage("matchPage"); } });
+    document.querySelectorAll(".back").forEach(button => button.addEventListener("click", () => showPage("profilePage")));
+    document.querySelectorAll(".switch-match").forEach(button => button.addEventListener("click", () => { updateSummary(); showPage("matchPage"); }));
+    document.querySelectorAll(".switch-recommend").forEach(button => button.addEventListener("click", () => { updateSummary(); showPage("recommendPage"); }));
+    $("#navProfile").addEventListener("click", () => showPage("profilePage"));
+    $("#navRecommend").addEventListener("click", () => { updateSummary(); showPage("recommendPage"); });
+    $("#navMatch").addEventListener("click", () => { updateSummary(); showPage("matchPage"); });
+    $("#loadExample").addEventListener("click", () => { $("#profile").value = EXAMPLE_PROFILE; $("#fileStatus").textContent = "已加载示例简历"; });
+    $("#clearProfile").addEventListener("click", () => { $("#profile").value = ""; $("#resumeFile").value = ""; $("#fileStatus").textContent = ""; });
+    $("#recommendDemo").addEventListener("click", () => loadJobDeck());
+    $("#recommendAnalyze").addEventListener("click", event => recommendJobs(event.target));
+    $("#intentJob").addEventListener("click", () => animateDecision("intent"));
+    $("#passJob").addEventListener("click", () => animateDecision("pass"));
+    $("#navPool").addEventListener("click", () => { updatePool(); showPage("poolPage"); });
+    $("#poolBack").addEventListener("click", () => showPage(state.lastTaskPage));
+    $("#clearPool").addEventListener("click", () => { state.intentJobs = []; updatePool(); });
+    $("#matchDemo").addEventListener("click", () => { if (!$("#jd").value.trim()) $("#jd").value = EXAMPLE_JD; showReport("#matchReport", MATCH_DEMO); });
+    $("#matchAnalyze").addEventListener("click", event => {
+      if (!$("#jd").value.trim()) return showReport("#matchReport", "## 无法开始分析\n\n请先粘贴目标岗位 JD。", true);
+      callModel(
+        `${COMMON_SYSTEM} 按教育背景15分、技能25分、经历25分、求职偏好15分、JD关键词10分、风险项最多扣10分进行评分。输出岗位匹配度评分、推荐等级、匹配优势、主要差距、简历优化建议、优化表述示例和投递策略。`,
+        `学生画像：\n${$("#profile").value}\n\n目标岗位 JD：\n${$("#jd").value}`,
+        "#matchReport", event.target
+      );
+    });
+    $("#openConfig").addEventListener("click", () => $("#configDialog").showModal());
+    $("#saveConfig").addEventListener("click", event => {
+      event.preventDefault();
+      state.apiKey = $("#apiKey").value.trim();
+      state.baseUrl = $("#baseUrl").value.trim() || "https://api.deepseek.com";
+      state.modelName = $("#modelName").value.trim() || "deepseek-chat";
+      $("#configDialog").close();
+    });
+    updatePool();
+    showPage("profilePage");
+  </script>
+</body>
+</html>

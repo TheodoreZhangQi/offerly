@@ -1,0 +1,6 @@
+.dev.vars
+.dev.vars.example
+.gitignore
+.wrangler/
+versions/
+package.json

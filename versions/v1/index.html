@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Offerly：面向学生求职场景的 AI 求职匹配与简历优化助手">
+  <title>Offerly：AI 求职匹配与简历优化助手</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --ink: #172033;
+      --muted: #64748b;
+      --line: #dbe4f0;
+      --panel: #fff;
+      --soft: #f4f7fb;
+      --danger: #dc2626;
+      --shadow: 0 14px 40px rgba(30, 64, 175, .08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: radial-gradient(circle at 10% 0%, #dbeafe 0, transparent 30%),
+        radial-gradient(circle at 90% 10%, #d1fae5 0, transparent 25%), var(--soft);
+      font: 15px/1.65 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input, textarea { font: inherit; }
+    .page { width: min(1440px, calc(100% - 32px)); margin: 24px auto 48px; }
+    .hero {
+      padding: 28px 32px; border: 1px solid rgba(147, 197, 253, .55); border-radius: 22px;
+      background: rgba(255, 255, 255, .84); box-shadow: var(--shadow); backdrop-filter: blur(12px);
+    }
+    .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 8px; font-size: clamp(25px, 4vw, 38px); line-height: 1.25; color: #172554; }
+    h2 { margin-bottom: 18px; font-size: 20px; color: #1e3a8a; }
+    h3 { margin-bottom: 10px; font-size: 16px; }
+    .subtitle { margin-bottom: 5px; font-size: 17px; font-weight: 700; color: #334155; }
+    .description, .muted { margin-bottom: 0; color: var(--muted); }
+    .config-button { flex: none; border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+    .status {
+      display: inline-flex; align-items: center; gap: 7px; margin-top: 15px; padding: 6px 11px;
+      border-radius: 999px; background: #fff7ed; color: #9a3412; font-size: 13px; font-weight: 700;
+    }
+    .status.ready { background: #ecfdf5; color: #047857; }
+    .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .workspace {
+      display: grid; grid-template-columns: minmax(0, .93fr) minmax(0, 1.07fr);
+      gap: 20px; margin-top: 20px; align-items: start;
+    }
+    .panel {
+      padding: 24px; border: 1px solid var(--line); border-radius: 18px;
+      background: var(--panel); box-shadow: var(--shadow);
+    }
+    label { display: block; margin: 16px 0 7px; color: #334155; font-weight: 700; }
+    label:first-of-type { margin-top: 0; }
+    textarea, input {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 11px;
+      background: #fbfdff; color: var(--ink); outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    textarea { min-height: 132px; padding: 12px 14px; resize: vertical; }
+    textarea.large { min-height: 245px; }
+    input { padding: 10px 12px; }
+    textarea:focus, input:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px #dbeafe; }
+    .actions { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; margin-top: 18px; }
+    button {
+      min-height: 43px; padding: 9px 15px; border: 0; border-radius: 10px;
+      background: #e2e8f0; color: #1e293b; cursor: pointer; font-weight: 750;
+      transition: transform .15s, background .15s, opacity .15s;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:disabled { cursor: wait; opacity: .62; transform: none; }
+    button.primary { background: var(--primary); color: white; }
+    button.primary:hover { background: var(--primary-dark); }
+    .report { min-height: 720px; overflow-wrap: anywhere; }
+    .report-placeholder {
+      display: grid; min-height: 610px; place-items: center; border: 1px dashed #cbd5e1;
+      border-radius: 14px; color: var(--muted); text-align: center;
+    }
+    .report-content h1 { font-size: 27px; }
+    .report-content h2 { margin: 26px 0 10px; font-size: 19px; }
+    .report-content ul, .report-content ol { padding-left: 22px; }
+    .report-content code { padding: 2px 5px; border-radius: 5px; background: #eff6ff; }
+    .report-content.error { color: var(--danger); }
+    .footer-grid { display: grid; grid-template-columns: 1.3fr .7fr; gap: 20px; margin-top: 20px; }
+    .note {
+      padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px;
+      background: rgba(255,255,255,.85); color: #475569;
+    }
+    dialog {
+      width: min(600px, calc(100% - 32px)); border: 0; border-radius: 18px;
+      padding: 0; box-shadow: 0 24px 80px rgba(15, 23, 42, .25);
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, .48); }
+    .dialog-body { padding: 24px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .warning { padding: 11px 13px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 13px; }
+    @media (max-width: 900px) {
+      .workspace, .footer-grid { grid-template-columns: 1fr; }
+      .hero-top { display: block; }
+      .config-button { margin-top: 18px; }
+      .report { min-height: auto; }
+      .report-placeholder { min-height: 260px; }
+    }
+    @media (max-width: 560px) {
+      .page { width: min(100% - 20px, 1440px); margin-top: 10px; }
+      .hero, .panel { padding: 18px; border-radius: 15px; }
+      .actions { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div class="hero-top">
+        <div>
+          <h1>Offerly：AI 求职匹配与简历优化助手</h1>
+          <p class="subtitle">面向学生求职场景，帮助你匹配更合适的岗位，并针对目标岗位优化简历。</p>
+          <p class="description">纯 HTML 版本，无需安装或运行 Python。配置模型接口后即可生成结构化分析报告。</p>
+          <span class="status" id="apiStatus">尚未配置模型 API</span>
+        </div>
+        <button class="config-button" id="openConfig">配置模型 API</button>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div class="panel">
+        <h2>输入区</h2>
+        <label for="resume">简历文本</label>
+        <textarea class="large" id="resume" placeholder="请粘贴你的教育背景、技能、项目经历、实习经历等简历内容。"></textarea>
+        <label for="preference">求职偏好</label>
+        <textarea id="preference" placeholder="例如：目标城市、目标行业、目标岗位方向、职业兴趣等。"></textarea>
+        <label for="jd">岗位 JD</label>
+        <textarea class="large" id="jd" placeholder="请粘贴目标岗位的岗位职责、岗位要求和加分项。"></textarea>
+        <div class="actions">
+          <button class="primary" id="analyze">开始匹配分析</button>
+          <button id="loadExample">加载示例</button>
+          <button id="clear">清空内容</button>
+        </div>
+      </div>
+
+      <div class="panel report" aria-live="polite">
+        <h2>输出报告区</h2>
+        <div id="report" class="report-placeholder">
+          <div><strong>分析报告将在这里展示</strong><p class="muted">请填写简历和岗位 JD，然后开始分析。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="footer-grid">
+      <div class="note">
+        <strong>评分规则（满分 100 分）</strong><br>
+        教育背景与专业匹配度 15 分 · 技能匹配度 25 分 · 经历匹配度 25 分 ·
+        求职偏好匹配度 15 分 · JD 关键词覆盖度 10 分 · 风险项最多扣 10 分
+      </div>
+      <div class="note">
+        <strong>免责声明</strong><br>
+        本工具仅用于求职辅助和简历优化参考，不替代真实招聘决策，也不保证获得面试或录用机会。
+      </div>
+    </section>
+  </main>
+
+  <dialog id="configDialog">
+    <form method="dialog" class="dialog-body">
+      <h2>配置模型 API</h2>
+      <p class="warning">API Key 仅保存在当前页面内存中，刷新后会清除。纯前端页面无法安全隐藏共享密钥，请勿将密钥写入 HTML 或公开仓库。</p>
+      <label for="apiKey">API_KEY</label>
+      <input id="apiKey" type="password" autocomplete="off" placeholder="请输入你的模型 API Key">
+      <label for="baseUrl">BASE_URL</label>
+      <input id="baseUrl" type="url" value="https://api.deepseek.com" placeholder="https://api.deepseek.com">
+      <label for="modelName">MODEL_NAME</label>
+      <input id="modelName" value="deepseek-chat" placeholder="deepseek-chat">
+      <div class="dialog-actions">
+        <button value="cancel">取消</button>
+        <button class="primary" id="saveConfig" value="default">保存配置</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const SYSTEM_PROMPT = `你是 Offerly，一个面向学生求职场景的 AI 求职匹配与简历优化智能体。
+
+你的任务是：
+1. 解析学生画像，包括教育背景、专业能力、技能、项目经历、实习经历、职业兴趣和求职短板。
+2. 解析岗位 JD，包括岗位职责、硬性要求、加分项、关键词和隐含筛选条件。
+3. 基于学生画像、求职偏好和岗位要求进行客观匹配度评分。
+4. 输出推荐等级，并给出具体理由。
+5. 给出具体、可执行、与 JD 或简历内容直接对应的简历优化建议，避免空泛鼓励。
+6. 将普通经历表述改写为更适合简历初筛的结果导向表达。
+7. 不夸大、捏造用户能力、经历、工具或量化成果；信息不足时明确说明。
+8. 明确说明本工具仅用于求职辅助，不替代真实招聘决策，也不保证获得面试或录用机会。
+
+评分维度总分为 100 分：
+- 教育背景与专业匹配度：15 分
+- 技能匹配度：25 分
+- 经历匹配度：25 分
+- 求职偏好匹配度：15 分
+- JD 关键词覆盖度：10 分
+- 风险项扣分：最多扣 10 分
+
+评分时必须说明各维度得分、主要加分项和扣分项。最终分数应限制在 0–100 分。
+推荐等级必须是“优先投递”“可以尝试”“暂不建议”三种之一。
+
+严格使用以下中文 Markdown 结构输出：
+# Offerly 匹配分析报告
+## 一、岗位匹配度评分
+## 二、推荐等级
+## 三、匹配优势
+## 四、主要差距
+## 五、简历优化建议
+## 六、优化后的简历表述示例
+## 七、投递策略建议
+
+优化后的简历 bullet 不得虚构事实；缺少真实结果时使用“[请补充真实数据]”占位。
+报告末尾必须附上免责声明：“本工具仅用于求职辅助和简历优化参考，不替代真实招聘决策，也不保证获得面试或录用机会。”`;
+
+    const EXAMPLE_RESUME = `张同学
+教育背景：某大学，信息管理与信息系统，本科，2026 年毕业
+
+技能：
+- 熟悉 Python、SQL、Excel，了解机器学习基础
+- 使用过 Pandas、Tableau、Git
+- 英语 CET-6
+
+项目经历：校园就业数据分析项目
+- 使用 Python 和 Pandas 清洗约 2 万条匿名就业数据
+- 使用 Tableau 制作专业、城市、行业维度的可视化看板
+- 向学院老师汇报分析结论并提出课程优化建议
+
+社团经历：
+- 担任学生会外联部干事，参与策划 3 场校园活动`;
+
+    const EXAMPLE_PREFERENCE = `目标城市：深圳、广州
+目标行业：互联网、企业服务
+目标岗位方向：数据分析、商业分析
+职业兴趣：希望通过数据分析支持业务决策，偏好有导师机制的团队`;
+
+    const EXAMPLE_JD = `数据分析实习生
+
+岗位职责：
+1. 协助业务团队完成日常数据提取、清洗和分析；
+2. 搭建并维护业务数据看板，跟踪核心指标；
+3. 针对业务问题开展专题分析，输出分析报告和建议；
+4. 与产品、运营团队协作，推动分析结论落地。
+
+岗位要求：
+1. 本科及以上学历，统计学、计算机、信息管理等相关专业优先；
+2. 熟练使用 SQL 和 Excel，掌握 Python 数据分析工具；
+3. 具备良好的数据敏感度、逻辑分析能力和沟通能力；
+4. 每周可实习 4 天以上，连续实习 3 个月以上。
+
+加分项：
+- 有 Tableau、Power BI 等 BI 工具经验；
+- 有互联网业务分析或数据分析项目经验。`;
+
+    const state = { apiKey: "", baseUrl: "https://api.deepseek.com", modelName: "deepseek-chat" };
+    const $ = selector => document.querySelector(selector);
+    const elements = {
+      resume: $("#resume"), preference: $("#preference"), jd: $("#jd"), report: $("#report"),
+      analyze: $("#analyze"), dialog: $("#configDialog"), apiStatus: $("#apiStatus"),
+      apiKey: $("#apiKey"), baseUrl: $("#baseUrl"), modelName: $("#modelName")
+    };
+
+    function escapeHtml(value) {
+      return value.replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+      })[char]);
+    }
+
+    function renderMarkdown(markdown) {
+      let html = escapeHtml(markdown)
+        .replace(/^### (.+)$/gm, "<h3>$1</h3>")
+        .replace(/^## (.+)$/gm, "<h2>$1</h2>")
+        .replace(/^# (.+)$/gm, "<h1>$1</h1>")
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/`(.+?)`/g, "<code>$1</code>")
+        .replace(/^- (.+)$/gm, "<li>$1</li>")
+        .replace(/(<li>.*?<\/li>\n?)+/gs, "<ul>$&</ul>")
+        .replace(/\n{2,}/g, "</p><p>")
+        .replace(/\n/g, "<br>");
+      return `<p>${html}</p>`;
+    }
+
+    function showReport(markdown, isError = false) {
+      elements.report.className = `report-content${isError ? " error" : ""}`;
+      elements.report.innerHTML = renderMarkdown(markdown);
+    }
+
+    function completionsUrl(baseUrl) {
+      return `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
+    }
+
+    function updateApiStatus() {
+      const ready = Boolean(state.apiKey && state.baseUrl && state.modelName);
+      elements.apiStatus.textContent = ready ? `已配置：${state.modelName}` : "尚未配置模型 API";
+      elements.apiStatus.classList.toggle("ready", ready);
+    }
+
+    $("#openConfig").addEventListener("click", () => {
+      elements.apiKey.value = state.apiKey;
+      elements.baseUrl.value = state.baseUrl;
+      elements.modelName.value = state.modelName;
+      elements.dialog.showModal();
+    });
+
+    $("#saveConfig").addEventListener("click", event => {
+      event.preventDefault();
+      state.apiKey = elements.apiKey.value.trim();
+      state.baseUrl = elements.baseUrl.value.trim() || "https://api.deepseek.com";
+      state.modelName = elements.modelName.value.trim() || "deepseek-chat";
+      updateApiStatus();
+      elements.dialog.close();
+    });
+
+    $("#loadExample").addEventListener("click", () => {
+      elements.resume.value = EXAMPLE_RESUME;
+      elements.preference.value = EXAMPLE_PREFERENCE;
+      elements.jd.value = EXAMPLE_JD;
+      showReport("分析报告将在这里展示。");
+    });
+
+    $("#clear").addEventListener("click", () => {
+      elements.resume.value = "";
+      elements.preference.value = "";
+      elements.jd.value = "";
+      elements.report.className = "report-placeholder";
+      elements.report.innerHTML = "<div><strong>分析报告将在这里展示</strong><p class='muted'>请填写简历和岗位 JD，然后开始分析。</p></div>";
+    });
+
+    elements.analyze.addEventListener("click", async () => {
+      const resume = elements.resume.value.trim();
+      const preference = elements.preference.value.trim();
+      const jd = elements.jd.value.trim();
+
+      if (!resume) return showReport("## 无法开始分析\n\n请先粘贴你的简历内容。", true);
+      if (!jd) return showReport("## 无法开始分析\n\n请先粘贴目标岗位 JD。", true);
+      if (!state.apiKey) {
+        showReport("## 尚未配置模型 API\n\n请点击页面右上角的“配置模型 API”，临时填写 API_KEY、BASE_URL 和 MODEL_NAME。", true);
+        elements.dialog.showModal();
+        return;
+      }
+
+      const userPrompt = `请根据以下信息生成 Offerly 匹配分析报告。
+
+【学生简历】
+${resume}
+
+【求职偏好】
+${preference || "用户未填写求职偏好，请在相关维度中客观说明信息不足。"}
+
+【目标岗位 JD】
+${jd}`;
+
+      elements.analyze.disabled = true;
+      elements.analyze.textContent = "正在分析...";
+      showReport("## 正在生成分析报告\n\n模型正在分析简历与岗位 JD，请稍候。");
+
+      try {
+        const response = await fetch(completionsUrl(state.baseUrl), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.apiKey}` },
+          body: JSON.stringify({
+            model: state.modelName,
+            messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userPrompt }],
+            temperature: 0.3
+          })
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const content = data?.choices?.[0]?.message?.content;
+        if (!content) throw new Error("模型未返回有效内容");
+        showReport(content);
+      } catch (error) {
+        showReport(`## API 调用失败\n\n模型服务暂时无法完成分析（${error.message}）。\n\n请检查 API 配置、账户额度和网络连接。若浏览器提示跨域错误，说明该模型接口不支持纯前端直接调用，需要使用服务端代理。`, true);
+      } finally {
+        elements.analyze.disabled = false;
+        elements.analyze.textContent = "开始匹配分析";
+      }
+    });
+
+    updateApiStatus();
+  </script>
+</body>
+</html>
