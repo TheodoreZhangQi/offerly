@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Offerly：AI 求职匹配与简历优化助手">
+  <title>Offerly：AI 求职匹配与简历优化助手</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs" type="module"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.10.0/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+  <style>
+    :root {
+      --blue: #75685a; --blue-dark: #51473d; --ink: #352f2a; --muted: #8b8074;
+      --line: #e7ded2; --soft: #f5f0e8; --green: #70836d; --danger: #a65f50;
+      --cream: #fbf8f2; --paper: #fffdf9; --sage: #dde6d8; --clay: #ead6ce;
+      --shadow: 0 18px 55px rgba(87, 72, 55, .1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 0%, #fffaf1 0, transparent 34%),
+        radial-gradient(circle at 88% 8%, #ebe4d8 0, transparent 27%), var(--soft);
+      font: 15px/1.7 "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .shell { width: min(980px, calc(100% - 28px)); margin: 22px auto 56px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      margin-bottom: 22px; padding: 12px 16px; border: 1px solid rgba(231,222,210,.9);
+      border-radius: 999px; background: rgba(255,253,249,.88); box-shadow: 0 10px 35px rgba(87,72,55,.08);
+      backdrop-filter: blur(14px);
+    }
+    .brand { font-family: Georgia, "Times New Roman", serif; font-size: 24px; font-style: italic; font-weight: 700; color: #453c33; letter-spacing: -.5px; }
+    .version { color: var(--blue); font-size: 13px; font-weight: 750; text-decoration: none; }
+    .nav-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .nav-button {
+      display: none; min-height: 36px !important; padding: 6px 11px !important;
+      border: 1px solid var(--line) !important; background: var(--paper); color: #665b50;
+    }
+    .nav-button.show { display: inline-block; }
+    .pool-count { display:inline-grid; min-width:20px; height:20px; margin-left:4px; padding:0 5px; place-items:center; border-radius:999px; background:#76695c; color:#fff; font-size:11px; }
+    .ghost { border: 1px solid var(--line); background: #f7f1e9; color: #66584c; }
+    .page { display: none; }
+    .page.active { display: block; animation: enter .25s ease; }
+    @keyframes enter { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+    .hero, .card {
+      border: 1px solid rgba(231,222,210,.9); border-radius: 28px; background: rgba(255,253,249,.95);
+      box-shadow: var(--shadow);
+    }
+    .hero { padding: 44px 34px; text-align: center; background: linear-gradient(145deg,#fffdf9,#f7f0e7); }
+    .card { margin-top: 20px; padding: 30px; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 10px; color: #40372f; font-family: Georgia, "Songti SC", serif; font-size: clamp(29px, 5vw, 44px); font-weight: 600; line-height: 1.24; letter-spacing: -.6px; }
+    h2 { margin-bottom: 8px; color: #51463d; font-size: 23px; }
+    h3 { margin-bottom: 8px; color: #5f554b; font-size: 16px; }
+    .subtitle { margin-bottom: 0; color: #817568; font-size: 16px; }
+    .muted { color: var(--muted); }
+    .step { display: inline-block; margin-bottom: 12px; padding:5px 11px; border-radius:999px; background:#eee5d9; color:#746657; font-size:12px; font-weight:800; letter-spacing:.5px; }
+    label { display: block; margin: 18px 0 7px; color: #65594e; font-weight: 750; }
+    textarea, input[type="text"], input[type="password"], input[type="url"] {
+      width: 100%; border: 1px solid var(--line); border-radius: 15px; background: #fcf9f4;
+      padding: 11px 13px; color: var(--ink); outline: none;
+    }
+    textarea { min-height: 112px; resize: vertical; overflow-y:hidden; }
+    textarea.tall { min-height: 150px; }
+    textarea:focus, input:focus { border-color: #bbaa98; box-shadow: 0 0 0 3px #eee6dc; }
+    .upload {
+      display: grid; place-items: center; padding: 18px;
+      border: 1.5px dashed #cdbfae; border-radius: 20px; background: #faf6ef; text-align: center;
+    }
+    .upload input { max-width: 420px; }
+    .upload input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .file-button {
+      display: inline-block; margin: 8px 0 0; padding: 9px 16px; border-radius: 10px;
+      background: #746759; color: white; cursor: pointer; font-weight: 780;
+    }
+    .file-status { margin: 10px 0 0; color: var(--green); font-weight: 700; }
+    .file-status:empty { display:none; }
+    .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 18px; }
+    .choice {
+      padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: #fcf8f2;
+      text-align: left; transition: transform .15s, border-color .15s, box-shadow .15s;
+    }
+    .choice:hover { transform: translateY(-3px); border-color: #c7b7a4; box-shadow: 0 14px 30px #7f6e5a18; }
+    .choice strong { display: block; margin-bottom: 5px; color: #594c40; font-size: 18px; }
+    .choice span { color: #8b7f72; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+    .actions button, .topbar button {
+      min-height: 42px; padding: 9px 17px; border: 0; border-radius: 999px; font-weight: 780;
+    }
+    .primary { border: 0; background: var(--blue); color: white; }
+    .primary:hover { background: var(--blue-dark); }
+    .secondary { border: 0; background: #eee7de; color: #65594d; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .profile-summary {
+      margin-top: 18px; padding: 14px 17px; border: 1px solid #e5d9cb; border-radius: 16px; background: #f8f2ea; color: #65594d;
+    }
+    .profile-summary strong { display:block; margin-bottom:5px; color:#594c40; }
+    .profile-summary span { display:block; line-height:1.65; }
+    .decision-note {
+      margin-top: 14px; padding: 11px 14px; border-radius: 14px; background: #edf1e8;
+      color: #687663; font-size: 13px; font-weight: 700;
+    }
+    .preference-intro { margin-bottom:18px; padding:13px 15px; border-radius:14px; background:#f4efe8; color:#74675a; font-size:13px; font-weight:700; }
+    .preference-group { margin-top:18px; }
+    .preference-group h3 { margin-bottom:9px; font-size:14px; color:#65584c; }
+    .preference-options { display:flex; flex-wrap:wrap; gap:8px; }
+    .preference-chip { padding:8px 13px; border:1px solid #dfd2c3; border-radius:999px; background:#fffaf4; color:#726457; font-size:13px; font-weight:750; }
+    .preference-chip.selected { border-color:#9dad95; background:#e5eee1; color:#52654f; box-shadow:0 0 0 2px #d5e0d0; }
+    .preference-status { margin:17px 0 0; padding:11px 14px; border-radius:14px; background:#edf1e8; color:#687663; font-size:13px; font-weight:750; }
+    .switch-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-top: 14px; padding: 12px 15px; border: 1px solid var(--line); border-radius: 16px; background: #fffaf4;
+    }
+    .switch-card p { margin: 0; color: #64748b; }
+    .report { margin-top: 18px; padding: 26px; border: 1px solid var(--line); border-radius: 24px; background: var(--paper); color:#51483f; line-height:1.85; box-shadow:0 15px 40px #66513a12; }
+    .report.empty { display: grid; place-items: center; color: var(--muted); text-align: center; }
+    .report.error { color: var(--danger); }
+    .report h1 { margin:0 0 28px; padding-bottom:18px; border-bottom:1px solid var(--line); color:#40372f; font-family:Georgia,"Songti SC",serif; font-size:30px; font-weight:600; }
+    .report h2 { margin:30px 0 14px; padding:11px 15px; border-left:4px solid #9bac93; border-radius:0 12px 12px 0; background:#f4efe8; color:#594c41; font-size:19px; }
+    .report h3 { margin:23px 0 10px; color:#67594d; font-size:16px; }
+    .report p { margin:10px 0; }
+    .report strong { color:#40372f; font-weight:850; }
+    .report ul, .report ol { margin:11px 0; padding-left:25px; }
+    .report li { margin:7px 0; padding-left:3px; }
+    .report li::marker { color:#899981; font-weight:800; }
+    .report blockquote { margin:16px 0; padding:13px 16px; border-left:4px solid #c7b7a4; border-radius:0 12px 12px 0; background:#faf5ee; color:#786b5e; }
+    .report blockquote p { margin:0; }
+    .report code { padding:2px 6px; border-radius:6px; background:#eee7de; color:#735b4f; font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .report pre { overflow:auto; margin:16px 0; padding:16px; border-radius:14px; background:#3f3832; color:#f8f0e6; }
+    .report pre code { padding:0; background:transparent; color:inherit; }
+    .report hr { margin:26px 0; border:0; border-top:1px solid var(--line); }
+    .report table { width:100%; margin:18px 0; border-collapse:separate; border-spacing:0; overflow:hidden; border:1px solid var(--line); border-radius:14px; font-size:14px; }
+    .report th, .report td { padding:11px 13px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+    .report th { background:#eee7de; color:#594c41; font-weight:800; }
+    .report tr:last-child td { border-bottom:0; }
+    .report th:last-child, .report td:last-child { border-right:0; }
+    .report a { color:#79695a; text-decoration-color:#c5b5a3; text-underline-offset:3px; }
+    .report .score-highlight { display:inline-block; margin:5px 0; padding:8px 15px; border-radius:999px; background:var(--sage); color:#52654f; font-family:Georgia,serif; font-size:24px; }
+    .report-tools { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+    .report-tools button { padding:7px 13px; border:1px solid #d9ccbd; border-radius:999px; background:#f6efe7; color:#675a4e; font-size:12px; font-weight:800; }
+    .report-section { margin:11px 0; border:1px solid var(--line); border-radius:16px; background:#fffdf9; overflow:hidden; }
+    .report-section summary { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 17px; color:#594c41; font-size:16px; font-weight:850; cursor:pointer; list-style:none; }
+    .report-section summary::-webkit-details-marker { display:none; }
+    .report-section summary::after { content:"展开"; color:#8a7b6d; font-size:12px; font-weight:750; }
+    .report-section[open] summary { border-bottom:1px solid var(--line); background:#f4efe8; }
+    .report-section[open] summary::after { content:"收起"; }
+    .report-section-content { padding:5px 18px 18px; }
+    .report-section-content > :first-child { margin-top:14px; }
+    .report-section-content > :last-child { margin-bottom:0; }
+    .report-section[data-category="evaluation"] summary { border-left:5px solid #9bac93; }
+    .report-section[data-category="analysis"] summary { border-left:5px solid #d4ad88; }
+    .report-section[data-category="advice"] summary { border-left:5px solid #9aaec1; }
+    .report-section-content .module-subtitle { margin:20px 0 10px; color:#67594d; font-size:15px; }
+    .report-section[data-category="learning"] summary { border-left:5px solid #b49ac7; }
+    .report-section[data-category="learning"] a { display:inline-block; margin:3px 0; padding:5px 10px; border-radius:999px; background:#f2ebf6; color:#6d557e; font-weight:800; text-decoration:none; }
+    .swipe-guide { margin:15px 0; color:#64748b; text-align:center; font-size:13px; font-weight:700; }
+    .job-stage { position:relative; margin-top:18px; }
+    .job-card { position:relative; padding:26px; border:1px solid #e4d8ca; border-radius:28px; background:linear-gradient(145deg,#fffdf9,#f5ede3); box-shadow:0 24px 60px #66513a1c; touch-action:none; user-select:none; transition:transform .25s,opacity .25s; }
+    .job-card.dragging { transition:none; }
+    .job-card h2 { margin-bottom:3px; font-family:Georgia,"Songti SC",serif; font-size:29px; font-weight:600; }
+    .job-company { margin-bottom:18px; color:#817466; font-size:16px; font-weight:750; }
+    .job-meta { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:18px; }
+    .tag { padding:5px 10px; border-radius:999px; background:#eee6db; color:#6e6052; font-size:12px; font-weight:750; }
+    .score { color:#788b72; font-family:Georgia,serif; font-size:46px; font-weight:700; line-height:1; }
+    .score small { color:#64748b; font-size:13px; font-weight:700; }
+    .job-reason { margin-top:20px; padding:16px; border-radius:16px; background:#f1ebe3; color:#6e6256; }
+    .job-search {
+      display:inline-flex; align-items:center; justify-content:center; margin-top:16px; padding:9px 15px;
+      border:1px solid #d8c9b8; border-radius:999px; background:#fffaf4; color:#65594d;
+      font-size:13px; font-weight:800; text-decoration:none;
+    }
+    .job-search:hover { border-color:#b9a48d; background:#f3ebe1; }
+    .job-searches { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+    .job-searches .job-search { margin-top:0; }
+    .job-source-note { margin:12px 0 0; color:#8a7b6d; font-size:12px; font-weight:700; }
+    .swipe-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+    .swipe-actions button { min-height:48px; border:0; border-radius:12px; font-weight:850; }
+    .intent-button { background:var(--sage); color:#586b55; }
+    .pass-button { background:var(--clay); color:#8e594e; }
+    .deck-empty { display:grid; place-items:center; padding:34px 18px; color:#64748b; text-align:center; }
+    .pool-grid { display:grid; gap:14px; margin-top:18px; }
+    .pool-card { padding:21px; border:1px solid var(--line); border-radius:20px; background:var(--paper); box-shadow:0 10px 28px #66513a12; }
+    .pool-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    .pool-card h3 { margin-bottom:2px; font-size:19px; color:#594b3f; }
+    .pool-card .actions > button, .pool-card .actions > .job-search {
+      display:inline-flex; align-items:center; justify-content:center; min-height:42px; margin-top:0;
+      padding:9px 17px; border-radius:999px; font-size:13px; font-weight:780; line-height:1.2; box-sizing:border-box;
+    }
+    dialog { width: min(580px, calc(100% - 28px)); padding: 0; border: 1px solid var(--line); border-radius: 24px; background:var(--paper); box-shadow: 0 24px 80px #55483945; }
+    dialog::backdrop { background: #4b403577; backdrop-filter:blur(3px); }
+    .dialog-body { padding: 24px; }
+    .warning { padding: 11px 13px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 13px; }
+    .api-status { min-height:24px; margin:12px 0 0; color:var(--muted); font-size:13px; font-weight:700; }
+    .api-status.success { color:var(--green); }
+    .api-status.error { color:var(--danger); }
+    .footer { margin-top: 20px; padding: 15px; color: #64748b; text-align: center; font-size: 13px; }
+    @media (max-width: 680px) {
+      .choice-grid { grid-template-columns: 1fr; }
+      .hero, .card { padding: 20px; border-radius: 15px; }
+      .topbar { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div><span class="brand">Offerly</span></div>
+      <div class="nav-actions">
+        <button class="nav-button" id="navProfile">选任务</button>
+        <button class="nav-button" id="navRecommend">找工作</button>
+        <button class="nav-button" id="navMatch">岗位匹配</button>
+        <button class="ghost" id="navPool">意向岗位 <span class="pool-count" id="poolCount">0</span></button>
+        <button class="ghost" id="openConfig">模型设置</button>
+      </div>
+    </header>
+
+    <section class="page active" id="profilePage">
+      <div class="hero">
+        <span class="step">第一步：建立个人求职画像</span>
+        <h1>Offerly：AI 求职匹配与简历优化助手</h1>
+        <p class="subtitle">输入个人信息或上传简历，然后选择你希望完成的求职任务。</p>
+      </div>
+
+      <div class="card">
+        <h2>导入简历</h2>
+        <p class="muted">支持 PDF、Word（.docx）和 TXT 文件。识别结果会自动填入下方文本框，你可以继续修改。</p>
+        <div class="upload">
+          <div>
+            <strong>上传简历</strong>
+            <p class="muted">文件仅在当前浏览器中解析，不会自动上传到其他服务器。</p>
+            <input id="resumeFile" type="file" accept=".pdf,.docx,.txt,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+            <label class="file-button" for="resumeFile">选择文件</label>
+            <p class="file-status" id="fileStatus"></p>
+          </div>
+        </div>
+
+        <label for="profile">个人信息 / 简历文本</label>
+        <textarea class="tall" id="profile" placeholder="可以直接填写教育背景、专业技能、项目经历、实习经历、获奖情况等，也可以上传简历后在这里修改识别结果。"></textarea>
+
+        <h2 style="margin-top:26px;">选择下一步</h2>
+        <p class="decision-note">选择后仍可随时返回或切换任务，已经填写的个人信息、求职偏好、JD 和报告都会保留。</p>
+        <div class="choice-grid">
+          <button class="choice" id="goRecommend">
+            <strong>推荐岗位</strong>
+            <span>填写求职偏好，让 Offerly 推荐适合的岗位方向、岗位名称和搜索关键词。</span>
+          </button>
+          <button class="choice" id="goMatch">
+            <strong>岗位匹配</strong>
+            <span>粘贴目标岗位 JD，分析匹配度、主要差距并生成简历优化建议。</span>
+          </button>
+        </div>
+        <div class="actions">
+          <button class="secondary" id="clearProfile">清空</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="recommendPage">
+      <div class="hero">
+        <span class="step">第二步：根据个人信息找工作</span>
+        <h1>发现更适合你的岗位方向</h1>
+        <p class="subtitle">结合个人画像和求职偏好，生成岗位方向、推荐理由与搜索关键词。</p>
+      </div>
+      <div class="profile-summary" id="recommendSummary"></div>
+      <div class="switch-card">
+        <p>改变主意了？可以返回重新选择，或直接切换到岗位匹配。</p>
+        <div class="actions" style="margin:0;">
+          <button class="secondary back">选任务</button>
+          <button class="ghost switch-match">去岗位匹配</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>求职偏好盲盒</h2>
+        <p class="preference-intro">所有选项均为可选。可以挑选感兴趣的标签，也可以什么都不选，探索更多职业可能性。</p>
+        <div id="preferenceGroups"></div>
+        <label for="preference">补充说明</label>
+        <textarea id="preference" placeholder="可补充期望行业、实习时间、特别关注或不接受的条件。"></textarea>
+        <p class="preference-status" id="preferenceStatus">当前未设置偏好，将根据个人画像开启盲盒探索。</p>
+        <div class="actions">
+          <button class="secondary back">改简历</button>
+          <button class="primary" id="recommendAnalyze">开启岗位盲盒</button>
+        </div>
+        <p class="swipe-guide">左滑加入意向池 · 右滑不感兴趣</p>
+        <div class="job-stage" id="jobStage"><div class="deck-empty">点击“开启岗位盲盒”开始浏览。</div></div>
+        <div class="swipe-actions" id="swipeActions" hidden>
+          <button class="intent-button" id="intentJob">加入意向</button>
+          <button class="pass-button" id="passJob">不感兴趣</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="poolPage">
+      <div class="hero"><span class="step">意向岗位</span><h1>你的意向岗位池</h1><p class="subtitle">集中查看左滑收藏的岗位，并继续完成匹配分析。</p></div>
+      <div class="card">
+        <div class="actions" style="margin-top:0;"><button class="secondary" id="poolBack">继续浏览</button><button class="secondary" id="clearPool">清空意向</button></div>
+        <div class="pool-grid" id="poolGrid"></div>
+      </div>
+    </section>
+
+    <section class="page" id="matchPage">
+      <div class="hero">
+        <span class="step">第二步：岗位匹配</span>
+        <h1>分析你与目标岗位的匹配度</h1>
+        <p class="subtitle">粘贴目标岗位 JD，获得评分、差距、优化建议和投递策略。</p>
+      </div>
+      <div class="profile-summary" id="matchSummary"></div>
+      <div class="switch-card">
+        <p>改变主意了？可以返回重新选择，或直接切换到岗位推荐。</p>
+        <div class="actions" style="margin:0;">
+          <button class="secondary back">选任务</button>
+          <button class="ghost switch-recommend">去找工作</button>
+        </div>
+      </div>
+      <div class="card">
+        <label for="jd">目标岗位 JD</label>
+        <textarea class="tall" id="jd" placeholder="请粘贴岗位职责、岗位要求、加分项等完整 JD 内容。"></textarea>
+        <div class="actions">
+          <button class="secondary back">改简历</button>
+          <button class="primary" id="matchAnalyze">分析匹配</button>
+        </div>
+        <div class="report empty" id="matchReport">岗位匹配报告将在这里展示。</div>
+      </div>
+    </section>
+
+    <p class="footer">本工具仅用于求职辅助和简历优化参考，不替代真实招聘决策，也不保证获得面试或录用机会。</p>
+  </main>
+
+  <dialog id="configDialog">
+    <form method="dialog" class="dialog-body">
+      <h2>模型设置</h2>
+      <p class="warning">已配置默认 DeepSeek 模型，可直接使用。</p>
+      <label for="apiKey">自定义 API Key</label><input id="apiKey" type="password" autocomplete="off">
+      <p class="muted" style="font-size:12px;">模型固定为 DeepSeek Chat。可以替换 Key，留空则恢复默认 Key。</p>
+      <p class="api-status" id="apiTestStatus"></p>
+      <div class="actions"><button class="secondary" value="cancel">取消</button><button class="secondary" id="testApi" value="default">测试连接</button><button class="primary" id="saveConfig" value="default">保存</button></div>
+    </form>
+  </dialog>
+
+  <script type="module">
+    import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+
+    const $ = selector => document.querySelector(selector);
+    const pages = [...document.querySelectorAll(".page")];
+    const state = {
+      apiKey: "", baseUrl: "", modelName: "deepseek-chat",
+      jobs: [], jobIndex: 0, intentJobs: [], passedJobs: [], lastTaskPage: "recommendPage", preferences: {}, profileSource: "", profileKeywords: ""
+    };
+    const PREFERENCE_GROUPS = [
+      { name:"目标城市", options:["北京","上海","广州","深圳","杭州","成都","远程"] },
+      { name:"岗位方向", options:["技术","产品","数据","运营","设计","市场","职能"] },
+      { name:"公司类型", options:["大型企业","成长型公司","初创团队","公共机构"] },
+      { name:"MBTI", options:["INTJ","INTP","ENTJ","ENTP","INFJ","INFP","ENFJ","ENFP","ISTJ","ISFJ","ESTJ","ESFJ","ISTP","ISFP","ESTP","ESFP"] },
+      { name:"趣味职业标签", options:["数据侦探","创意策划师","产品建造者","团队连接者","战略思考者","执行推进者"] }
+    ];
+    const COMMON_SYSTEM = `你是 Offerly，一个面向学生求职场景的 AI 求职匹配与简历优化智能体。保持分析客观，不夸大或虚构用户能力。输出中文 Markdown。明确说明工具仅用于求职辅助，不替代真实招聘决策。`;
+
+    function showPage(id) {
+      pages.forEach(page => page.classList.toggle("active", page.id === id));
+      $("#navProfile").classList.toggle("show", id !== "profilePage");
+      $("#navRecommend").classList.toggle("show", id === "matchPage");
+      $("#navMatch").classList.toggle("show", id === "recommendPage");
+      if (id === "recommendPage" || id === "matchPage") state.lastTaskPage = id;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function requireProfile() {
+      if ($("#profile").value.trim()) return true;
+      alert("请先填写个人信息或上传简历文件。");
+      return false;
+    }
+    function autoResizeTextarea(textarea) {
+      textarea.style.height = "auto";
+      textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, textarea.classList.contains("tall") ? 150 : 112), 520)}px`;
+      textarea.style.overflowY = textarea.scrollHeight > 520 ? "auto" : "hidden";
+    }
+    function localProfileKeywords(text) {
+      return text.split(/[\n,，、；;：:]+/).map(item => item.trim()).filter(item => item.length >= 2 && item.length <= 18).slice(0, 8).join(" · ");
+    }
+    async function updateSummary() {
+      const text = $("#profile").value.trim();
+      if (state.profileSource !== text || !state.profileKeywords) {
+        $("#recommendSummary").textContent = "已导入个人画像：正在提取关键词";
+        $("#matchSummary").textContent = "已导入个人画像：正在提取关键词";
+        try {
+          const result = await apiRequest([
+            { role:"system", content:"从学生简历中提取 6–10 个最重要的求职画像关键词。覆盖教育背景、目标方向、核心技能、工具、项目或实习优势。仅输出关键词，使用“ · ”分隔；不要句子、解释、标题、Markdown、序号或省略号；不得虚构。" },
+            { role:"user", content:text }
+          ], { max_tokens:120 });
+          state.profileKeywords = (result?.choices?.[0]?.message?.content || "").trim().replace(/\n+/g, " · ");
+        } catch {
+          state.profileKeywords = localProfileKeywords(text);
+        }
+        state.profileSource = text;
+      }
+      const summary = state.profileKeywords || localProfileKeywords(text) || "已完成导入";
+      $("#recommendSummary").textContent = `已导入个人画像：${summary}`;
+      $("#matchSummary").textContent = `已导入个人画像：${summary}`;
+    }
+    function selectedPreferences() {
+      return PREFERENCE_GROUPS.flatMap(group => (state.preferences[group.name] || []).map(value => `${group.name}：${value}`));
+    }
+    function updatePreferenceStatus() {
+      const selected = selectedPreferences();
+      const extra = $("#preference").value.trim();
+      $("#preferenceStatus").textContent = selected.length || extra
+        ? `已选择 ${selected.length} 个偏好标签${extra ? "，并填写了补充说明" : ""}。`
+        : "当前未设置偏好，将根据个人画像开启盲盒探索。";
+    }
+    function renderPreferenceGroups() {
+      $("#preferenceGroups").innerHTML = PREFERENCE_GROUPS.map(group => `<section class="preference-group"><h3>${group.name}</h3><div class="preference-options">${group.options.map(option => `<button type="button" class="preference-chip" data-group="${group.name}" data-value="${option}">${option}</button>`).join("")}</div></section>`).join("");
+      document.querySelectorAll(".preference-chip").forEach(button => button.addEventListener("click", () => {
+        const values = state.preferences[button.dataset.group] ||= [];
+        const index = values.indexOf(button.dataset.value);
+        if (index >= 0) values.splice(index, 1); else values.push(button.dataset.value);
+        button.classList.toggle("selected", index < 0);
+        updatePreferenceStatus();
+      }));
+    }
+    function escapeHtml(value) {
+      return value.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" })[c]);
+    }
+    function markdown(value) {
+      if (window.marked && window.DOMPurify) {
+        window.marked.setOptions({ gfm:true, breaks:true });
+        return window.DOMPurify.sanitize(window.marked.parse(value));
+      }
+      return `<p>${escapeHtml(value).replace(/^## (.+)$/gm,"<h2>$1</h2>").replace(/^# (.+)$/gm,"<h1>$1</h1>").replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\n{2,}/g,"</p><p>").replace(/\n/g,"<br>")}</p>`;
+    }
+    function enhanceReport(element) {
+      [...element.querySelectorAll("strong")].forEach(strong => {
+        if (/^\s*(?:综合匹配度[：:]?\s*)?\d{1,3}\s*(?:\/\s*100|分)\s*$/.test(strong.textContent)) strong.classList.add("score-highlight");
+      });
+      [...element.querySelectorAll("a")].forEach(link => { link.target = "_blank"; link.rel = "noopener noreferrer"; });
+    }
+    function modularizeMatchReport(element) {
+      const children = [...element.children];
+      const h2Count = children.filter(child => child.tagName === "H2").length;
+      const h3Count = children.filter(child => child.tagName === "H3").length;
+      const headingTag = h2Count >= 2 ? "H2" : h3Count >= 2 ? "H3" : "";
+      if (!headingTag) return;
+
+      const groups = [
+        { id:"evaluation", title:"匹配评价", keywords:/评分|匹配度|推荐等级|匹配优势|优势|评价/, nodes:[] },
+        { id:"analysis", title:"差距分析", keywords:/差距|风险|短板|不足|问题/, nodes:[] },
+        { id:"advice", title:"行动建议", keywords:/建议|优化|表述|策略|行动|投递/, nodes:[] },
+        { id:"learning", title:"学习提升", keywords:/学习|知识|技能|课程|资源|提升/, nodes:[] }
+      ];
+      let currentGroup;
+      [...element.children].forEach(child => {
+        if (child.tagName === headingTag) {
+          const title = child.textContent.replace(/^[📊🎯⚠️✍️🚀]\s*/, "");
+          currentGroup = groups.find(group => group.keywords.test(title)) || groups[1];
+          const subtitle = document.createElement("h3");
+          subtitle.className = "module-subtitle";
+          subtitle.textContent = title;
+          currentGroup.nodes.push(subtitle);
+          child.remove();
+        } else if (currentGroup) {
+          currentGroup.nodes.push(child);
+        }
+      });
+      const populatedGroups = groups.filter(group => group.nodes.length);
+      if (!populatedGroups.length) return;
+
+      const sections = populatedGroups.map((group, index) => {
+        const section = document.createElement("details");
+        section.className = "report-section";
+        section.dataset.category = group.id;
+        section.open = index === 0;
+        const summary = document.createElement("summary");
+        summary.textContent = group.title;
+        const content = document.createElement("div");
+        content.className = "report-section-content";
+        content.append(...group.nodes);
+        section.append(summary, content);
+        return section;
+      });
+      const tools = document.createElement("div");
+      tools.className = "report-tools";
+      tools.innerHTML = `<button type="button" data-report-action="expand">展开全部</button><button type="button" data-report-action="collapse">收起全部</button>`;
+      tools.addEventListener("click", event => {
+        const action = event.target.dataset.reportAction;
+        if (!action) return;
+        sections.forEach(section => { section.open = action === "expand"; });
+      });
+      element.append(tools, ...sections);
+    }
+    function showReport(selector, content, error = false) {
+      const element = $(selector);
+      element.className = `report${error ? " error" : ""}`;
+      element.innerHTML = markdown(content);
+      enhanceReport(element);
+      if (selector === "#matchReport" && !error) modularizeMatchReport(element);
+    }
+    function completionsUrl(baseUrl) {
+      const clean = (baseUrl || "").trim().replace(/\/+$/, "");
+      if (!clean) return "/api/chat";
+      if (/\/chat\/completions$/i.test(clean)) return clean;
+      return `${clean}/chat/completions`;
+    }
+    function apiErrorAdvice(error) {
+      const message = error.message || String(error);
+      if (/^402：|Insufficient Balance/i.test(message)) {
+        return {
+          title: "模型账户余额不足",
+          detail: "DeepSeek 已正常收到请求，但当前 API Key 对应账户没有可用余额。",
+          action: "请为该 DeepSeek API Key 对应账户充值，或在“模型设置”中替换为有额度的 DeepSeek API Key。"
+        };
+      }
+      if (/^401：|Authentication|invalid.*key/i.test(message)) {
+        return { title: "API Key 无效", detail: message, action: "请检查 API Key 是否正确、有效，并确认没有多余空格。" };
+      }
+      if (/^404：|model.*not found/i.test(message)) {
+        return { title: "模型接口不存在", detail: message, action: "当前固定使用 DeepSeek Chat，请确认 DeepSeek 服务状态。" };
+      }
+      if (/^429：|rate limit/i.test(message)) {
+        return { title: "请求过于频繁", detail: message, action: "请稍后重试，或检查模型服务的调用限额。" };
+      }
+      return { title: "API 调用失败", detail: message, action: "请检查 DeepSeek API Key、账户状态、网络和浏览器跨域限制。" };
+    }
+    async function apiRequest(messages, options = {}) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 45000);
+      try {
+        const response = await fetch(completionsUrl(state.baseUrl), {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            ...(state.apiKey ? { "Authorization": `Bearer ${state.apiKey}` } : {})
+          },
+          body: JSON.stringify({ model: state.modelName, temperature: .3, messages, ...options })
+        });
+        const raw = await response.text();
+        let data;
+        try { data = raw ? JSON.parse(raw) : {}; } catch { data = { raw }; }
+        if (!response.ok) {
+          const originalDetail = data?.error?.message || data?.message || data?.raw || `HTTP ${response.status}`;
+          const detail = state.apiKey ? String(originalDetail).replaceAll(state.apiKey, "****") : originalDetail;
+          throw new Error(`${response.status}：${String(detail).slice(0, 260)}`);
+        }
+        return data;
+      } catch (error) {
+        if (error.name === "AbortError") throw new Error("请求超时，请检查接口地址和网络");
+        if (error instanceof TypeError && /fetch/i.test(error.message)) {
+          throw new Error("浏览器无法连接 DeepSeek API，请检查网络");
+        }
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    function currentJob() { return state.jobs[state.jobIndex]; }
+    function companyCareer(job) {
+      const company = job.company || "";
+      const keyword = encodeURIComponent(job.title || "");
+      const careers = [
+        { pattern:/腾讯|Tencent/i, url:`https://careers.tencent.com/search.html?query=${keyword}` },
+        { pattern:/字节|抖音|TikTok|ByteDance/i, url:`https://jobs.bytedance.com/experienced/position?keywords=${keyword}` },
+        { pattern:/阿里|淘宝|天猫|蚂蚁|Alibaba/i, url:"https://talent.alibaba.com/off-campus/position-list" },
+        { pattern:/京东|JD/i, url:"https://zhaopin.jd.com/web/job/job_info_list/3" },
+        { pattern:/百度|Baidu/i, url:"https://talent.baidu.com/jobs/list" },
+        { pattern:/美团|Meituan/i, url:"https://zhaopin.meituan.com/web/position" },
+        { pattern:/小米|Xiaomi/i, url:"https://hr.xiaomi.com/" },
+        { pattern:/华为|Huawei/i, url:"https://career.huawei.com/reccampportal/portal5/index.html" },
+        { pattern:/网易|NetEase/i, url:"https://hr.163.com/" },
+        { pattern:/快手|Kuaishou/i, url:"https://zhaopin.kuaishou.cn/" }
+      ];
+      return careers.find(item => item.pattern.test(company)) || null;
+    }
+    function jobSearchUrls(job) {
+      const query = `${job.title} ${job.city || ""}`.trim();
+      const career = companyCareer(job);
+      return {
+        official: career?.url || "",
+        web: `https://www.bing.com/search?q=${encodeURIComponent(`${query} 招聘`)}`
+      };
+    }
+    function jobSearchLinks(job) {
+      const urls = jobSearchUrls(job);
+      const official = urls.official ? `<a class="job-search" href="${urls.official}" target="_blank" rel="noopener noreferrer">官方招聘</a>` : "";
+      return `<div class="job-searches">${official}<a class="job-search" href="${urls.web}" target="_blank" rel="noopener noreferrer">全网招聘</a></div>`;
+    }
+    function renderDeck() {
+      const job = currentJob();
+      $("#swipeActions").hidden = !job;
+      if (!job) {
+        $("#jobStage").innerHTML = `<div class="deck-empty"><div><h2>本轮已浏览完</h2><p>意向 ${state.intentJobs.length} 个 · 不感兴趣 ${state.passedJobs.length} 个</p><button class="primary" id="restartDeck">重新浏览</button></div></div>`;
+        $("#restartDeck").addEventListener("click", () => { state.jobIndex = 0; state.passedJobs = []; renderDeck(); });
+        return;
+      }
+      $("#jobStage").innerHTML = `<article class="job-card" id="activeJobCard">
+        <div class="score">${job.score}<small> 匹配度</small></div><h2>${escapeHtml(job.title)}</h2><p class="job-company">${escapeHtml(job.company)}</p>
+        <div class="job-meta"><span class="tag">${escapeHtml(job.city)}</span><span class="tag">${escapeHtml(job.industry)}</span>${job.tags.map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}</div>
+        <div class="job-reason"><strong>推荐理由</strong><br>${escapeHtml(job.reason)}</div>
+        <p class="job-source-note">AI 推荐方向，请前往招聘平台确认实时职位。</p>${jobSearchLinks(job)}</article>`;
+      $("#activeJobCard .job-searches").addEventListener("pointerdown", event => event.stopPropagation());
+      bindSwipe($("#activeJobCard"));
+    }
+    function decideJob(decision) {
+      const job = currentJob();
+      if (!job) return;
+      const target = decision === "intent" ? state.intentJobs : state.passedJobs;
+      if (!target.some(item => item.id === job.id)) target.push(job);
+      state.jobIndex += 1; updatePool(); renderDeck();
+    }
+    function animateDecision(decision) {
+      const card = $("#activeJobCard");
+      if (!card) return;
+      const left = decision === "intent";
+      card.style.transform = `translateX(${left ? -130 : 130}%) rotate(${left ? -14 : 14}deg)`;
+      card.style.opacity = "0";
+      setTimeout(() => decideJob(decision), 230);
+    }
+    function bindSwipe(card) {
+      let startX = 0, offset = 0, dragging = false;
+      card.addEventListener("pointerdown", event => { startX = event.clientX; dragging = true; card.classList.add("dragging"); card.setPointerCapture(event.pointerId); });
+      card.addEventListener("pointermove", event => { if (!dragging) return; offset = event.clientX - startX; card.style.transform = `translateX(${offset}px) rotate(${offset / 25}deg)`; });
+      card.addEventListener("pointerup", () => {
+        dragging = false; card.classList.remove("dragging");
+        if (offset < -85) return animateDecision("intent");
+        if (offset > 85) return animateDecision("pass");
+        offset = 0; card.style.transform = "";
+      });
+    }
+    function updatePool() {
+      $("#poolCount").textContent = state.intentJobs.length;
+      if (!state.intentJobs.length) {
+        $("#poolGrid").innerHTML = `<div class="deck-empty"><div><h2>意向池为空</h2><p>在岗位推荐页左滑，或点击“加入意向”。</p></div></div>`;
+        return;
+      }
+      $("#poolGrid").innerHTML = state.intentJobs.map(job => `<article class="pool-card"><div class="pool-card-head"><div><h3>${escapeHtml(job.title)}</h3><p>${escapeHtml(job.company)} · ${escapeHtml(job.city)}</p></div><span class="tag">${job.score}% 匹配</span></div><p>${escapeHtml(job.reason)}</p><p class="job-source-note">AI 推荐方向，请前往招聘平台确认实时职位。</p>${jobSearchLinks(job)}<div class="actions"><button class="primary pool-match" data-id="${job.id}">匹配分析</button><button class="secondary pool-remove" data-id="${job.id}">移除</button></div></article>`).join("");
+      document.querySelectorAll(".pool-remove").forEach(button => button.addEventListener("click", () => { state.intentJobs = state.intentJobs.filter(job => job.id !== button.dataset.id); updatePool(); }));
+      document.querySelectorAll(".pool-match").forEach(button => button.addEventListener("click", async () => {
+        const job = state.intentJobs.find(item => item.id === button.dataset.id);
+        $("#jd").value = `${job.title}｜${job.company}\n${job.jd}`;
+        autoResizeTextarea($("#jd"));
+        await updateSummary();
+        showPage("matchPage");
+        analyzeMatch($("#matchAnalyze"));
+      }));
+    }
+    function loadJobDeck(jobs) { state.jobs = jobs; state.jobIndex = 0; state.passedJobs = []; renderDeck(); }
+    async function recommendJobs(button) {
+      button.disabled = true; const oldText = button.textContent; button.textContent = "开启中…";
+      try {
+        const selected = selectedPreferences();
+        const extra = $("#preference").value.trim();
+        const preferenceText = [...selected, extra ? `补充说明：${extra}` : ""].filter(Boolean).join("\n");
+        const result = await apiRequest([
+            {role:"system",content:`${COMMON_SYSTEM} 仅输出 JSON：{"jobs":[{"id":"job-1","title":"","company":"","city":"","industry":"","score":0,"tags":[],"reason":"","jd":""}]}。推荐 5 个适合的岗位方向和目标公司类型。技能和经历是主要依据，求职偏好、MBTI 和趣味标签仅作为辅助参考。若用户未设置偏好，则进行探索性盲盒推荐。不得声称这些岗位正在招聘，不得伪造实时招聘信息；company 字段填写建议关注的真实公司或公司类型。`},
+            {role:"user",content:`学生画像：\n${$("#profile").value}\n\n求职偏好：\n${preferenceText || "未设置偏好，请开启盲盒探索"}`}
+          ], { response_format:{type:"json_object"} });
+        const parsed = JSON.parse(result?.choices?.[0]?.message?.content || "{}");
+        if (!Array.isArray(parsed.jobs) || !parsed.jobs.length) throw new Error("模型未返回岗位列表");
+        loadJobDeck(parsed.jobs);
+      } catch (error) {
+        $("#jobStage").innerHTML = `<div class="deck-empty"><div><h2>推荐失败</h2><p>${escapeHtml(error.message)}</p></div></div>`;
+      } finally { button.disabled = false; button.textContent = oldText; }
+    }
+    async function parseFile(file) {
+      const name = file.name.toLowerCase();
+      if (name.endsWith(".txt")) return file.text();
+      if (name.endsWith(".docx")) {
+        if (!window.mammoth) throw new Error("Word 识别组件加载失败，请检查网络连接");
+        return (await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
+      }
+      if (name.endsWith(".pdf")) {
+        const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+        const pagesText = [];
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const content = await (await pdf.getPage(i)).getTextContent();
+          pagesText.push(content.items.map(item => item.str).join(" "));
+        }
+        return pagesText.join("\n");
+      }
+      throw new Error("仅支持 PDF、DOCX 和 TXT 文件");
+    }
+    async function callModel(system, user, reportSelector, button) {
+      button.disabled = true;
+      const oldText = button.textContent;
+      button.textContent = "分析中…";
+      try {
+        const result = await apiRequest([{ role:"system", content:system }, { role:"user", content:user }]);
+        showReport(reportSelector, result?.choices?.[0]?.message?.content || "模型未返回有效内容");
+      } catch (error) {
+        const advice = apiErrorAdvice(error);
+        const endpoint = completionsUrl(state.baseUrl);
+        showReport(reportSelector, `## ${advice.title}\n\n${advice.detail}\n\n${advice.action}\n\n当前请求地址：\`${endpoint}\``, true);
+      } finally {
+        button.disabled = false;
+        button.textContent = oldText;
+      }
+    }
+
+    $("#resumeFile").addEventListener("change", async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      $("#fileStatus").textContent = `正在识别：${file.name}`;
+      try {
+        const text = (await parseFile(file)).trim();
+        if (!text) throw new Error("未识别到文本，扫描版 PDF 可能需要 OCR");
+        $("#profile").value = text;
+        state.profileSource = "";
+        state.profileKeywords = "";
+        autoResizeTextarea($("#profile"));
+        $("#fileStatus").textContent = `识别完成：${file.name}（${text.length} 个字符）`;
+      } catch (error) {
+        $("#fileStatus").textContent = `识别失败：${error.message}`;
+      }
+    });
+    $("#goRecommend").addEventListener("click", async () => { if (requireProfile()) { await updateSummary(); showPage("recommendPage"); } });
+    $("#goMatch").addEventListener("click", async () => { if (requireProfile()) { await updateSummary(); showPage("matchPage"); } });
+    document.querySelectorAll(".back").forEach(button => button.addEventListener("click", () => showPage("profilePage")));
+    document.querySelectorAll(".switch-match").forEach(button => button.addEventListener("click", async () => { await updateSummary(); showPage("matchPage"); }));
+    document.querySelectorAll(".switch-recommend").forEach(button => button.addEventListener("click", async () => { await updateSummary(); showPage("recommendPage"); }));
+    $("#navProfile").addEventListener("click", () => showPage("profilePage"));
+    $("#navRecommend").addEventListener("click", async () => { await updateSummary(); showPage("recommendPage"); });
+    $("#navMatch").addEventListener("click", async () => { await updateSummary(); showPage("matchPage"); });
+    $("#clearProfile").addEventListener("click", () => { $("#profile").value = ""; $("#resumeFile").value = ""; $("#fileStatus").textContent = ""; state.profileSource = ""; state.profileKeywords = ""; autoResizeTextarea($("#profile")); });
+    $("#recommendAnalyze").addEventListener("click", event => recommendJobs(event.target));
+    $("#intentJob").addEventListener("click", () => animateDecision("intent"));
+    $("#passJob").addEventListener("click", () => animateDecision("pass"));
+    $("#navPool").addEventListener("click", () => { updatePool(); showPage("poolPage"); });
+    $("#poolBack").addEventListener("click", () => showPage(state.lastTaskPage));
+    $("#clearPool").addEventListener("click", () => { state.intentJobs = []; updatePool(); });
+    function analyzeMatch(button) {
+      if (!$("#jd").value.trim()) return showReport("#matchReport", "## 无法开始分析\n\n请先粘贴目标岗位 JD。", true);
+      return callModel(
+        `${COMMON_SYSTEM} 按教育背景15分、技能25分、经历25分、求职偏好15分、JD关键词10分、风险项最多扣10分进行评分。输出岗位匹配度评分、推荐等级、匹配优势、主要差距、简历优化建议、优化后的简历表述、投递策略，以及独立章节“推荐学习的知识与技能”。学习章节推荐 3–5 项最需要补充的具体知识或技能；每项说明学习原因、学习重点、建议顺序，并提供一个可点击的 Markdown 学习链接。链接优先选择官方文档、MDN、Microsoft Learn、Kaggle Learn 等稳定可信资源，不得编造链接。内容需清晰区分评价、分析、建议和学习提升，避免重复。`,
+        `学生画像：\n${$("#profile").value}\n\n目标岗位 JD：\n${$("#jd").value}`,
+        "#matchReport", button
+      );
+    }
+    $("#matchAnalyze").addEventListener("click", event => analyzeMatch(event.target));
+    $("#openConfig").addEventListener("click", () => $("#configDialog").showModal());
+    function readApiConfig() {
+      state.apiKey = $("#apiKey").value.trim();
+      state.baseUrl = state.apiKey ? "https://api.deepseek.com" : "";
+    }
+    $("#testApi").addEventListener("click", async event => {
+      event.preventDefault();
+      readApiConfig();
+      const status = $("#apiTestStatus");
+      event.target.disabled = true;
+      status.className = "api-status";
+      status.textContent = "正在测试 DeepSeek API";
+      try {
+        await apiRequest([{ role:"user", content:"请只回复：连接成功" }], { max_tokens: 12 });
+        status.className = "api-status success";
+        status.textContent = "DeepSeek API 连接成功，可以进行匹配分析。";
+      } catch (error) {
+        const advice = apiErrorAdvice(error);
+        status.className = "api-status error";
+        status.textContent = `${advice.title}：${advice.action}`;
+      } finally {
+        event.target.disabled = false;
+      }
+    });
+    $("#saveConfig").addEventListener("click", event => {
+      event.preventDefault();
+      readApiConfig();
+      $("#configDialog").close();
+    });
+    document.querySelectorAll("textarea").forEach(textarea => {
+      textarea.addEventListener("input", () => {
+        autoResizeTextarea(textarea);
+        if (textarea.id === "profile") { state.profileSource = ""; state.profileKeywords = ""; }
+      });
+      autoResizeTextarea(textarea);
+    });
+    $("#preference").addEventListener("input", updatePreferenceStatus);
+    renderPreferenceGroups();
+    updatePreferenceStatus();
+    updatePool();
+    showPage("profilePage");
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+.dev.vars
+.env*
+.git*
+.wrangler/
+node_modules/
+package.json
+package-lock.json
+worker.js
+wrangler.jsonc
+README.md
