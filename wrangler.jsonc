@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "offerly-html-api",
+  "name": "offerly-agent",
   "main": "worker.js",
   "compatibility_date": "2026-06-15",
   "assets": {
